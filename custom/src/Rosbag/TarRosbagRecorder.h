@@ -160,9 +160,6 @@ private:
     void _downloadProgress();
 
     static QString _defaultDownloadFolder();
-    static QString _sshProgram();
-    static QString _scpProgram();
-    static QString _quote(const QString &value);
     static QString _commandName(Command command);
 
     static constexpr int kTimeoutMs = 45000;   ///< stop waits up to 30 s on the companion

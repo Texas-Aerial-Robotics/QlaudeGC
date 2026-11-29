@@ -13,6 +13,7 @@
 #include <QtCore/QTime>
 
 #include "QGCLoggingCategory.h"
+#include "TarSsh.h"
 
 QGC_LOGGING_CATEGORY(TarRosbagLog, "Custom.TarRosbag")
 
@@ -194,7 +195,7 @@ void TarRosbagRecorder::downloadLastBag()
     args << remote + _bagPath << remote + _bagPath + QStringLiteral(".log") << QStringLiteral(".");
 
     _download = new QProcess(this);
-    _download->setProgram(_scpProgram());
+    _download->setProgram(TarSsh::scpProgram());
     _download->setArguments(args);
     _download->setWorkingDirectory(dir.absolutePath());
     (void) connect(_download, &QProcess::finished, this, [this](int exitCode, QProcess::ExitStatus status) {
@@ -256,7 +257,7 @@ void TarRosbagRecorder::_downloadFinished(int exitCode, bool crashed)
         }
         _downloadText = tr("Saved to %1 (%2)").arg(QDir::toNativeSeparators(_downloadTarget), formatBytes(bytes));
     } else {
-        QString detail = failedToStart ? tr("could not run %1").arg(_scpProgram()) : err.split(QLatin1Char('\n')).constLast();
+        QString detail = failedToStart ? tr("could not run %1").arg(TarSsh::scpProgram()) : err.split(QLatin1Char('\n')).constLast();
         if (detail.isEmpty()) {
             detail = crashed ? tr("interrupted") : tr("exit code %1").arg(exitCode);
         }
@@ -358,7 +359,7 @@ void TarRosbagRecorder::_startNext()
     }
 
     _process = new QProcess(this);
-    _process->setProgram(_sshProgram());
+    _process->setProgram(TarSsh::sshProgram());
     _process->setArguments(_sshArguments(_currentHost));
     (void) connect(_process, &QProcess::finished, this, [this](int exitCode, QProcess::ExitStatus status) {
         _finished(exitCode, status == QProcess::CrashExit);
@@ -402,7 +403,7 @@ void TarRosbagRecorder::_finished(int exitCode, bool crashed)
     }
 
     if (failedToStart) {
-        message = tr("Could not run ssh (%1). Install the Windows OpenSSH client.").arg(_sshProgram());
+        message = tr("Could not run ssh (%1). Install the Windows OpenSSH client.").arg(TarSsh::sshProgram());
         _reachable = false;
         _known = false;
     } else if (!values.contains(QStringLiteral("RECORDING"))) {
@@ -532,73 +533,25 @@ QString TarRosbagRecorder::statusText() const
 
 QString TarRosbagRecorder::_script(Command command) const
 {
-    QFile file(QString::fromLatin1(kScriptResource));
-    QString body;
-    if (file.open(QIODevice::ReadOnly)) {
-        body = QString::fromUtf8(file.readAll());
-    }
-    // A Windows checkout may hand us CRLF, which bash would read as part of every command.
-    body.remove(QLatin1Char('\r'));
+    // CRLF from a Windows checkout is stripped (bash would read the \r as part of every command).
+    const QString body = TarSsh::readScript(QString::fromLatin1(kScriptResource));
 
     const Defaults d = _defaults(_vehicle.id);
     QString header;
-    header += QStringLiteral("QGC_CMD=%1\n").arg(_quote(_commandName(command).toLower()));
-    header += QStringLiteral("QGC_DOMAIN=%1\n").arg(_quote(_domainId));
-    header += QStringLiteral("QGC_DIR=%1\n").arg(_quote(_bagFolder.isEmpty() ? d.bagFolder : _bagFolder));
-    header += QStringLiteral("QGC_PREFIX=%1\n").arg(_quote(_bagPrefix.isEmpty() ? d.bagPrefix : _bagPrefix));
-    header += QStringLiteral("QGC_NAME=%1\n").arg(_quote(command == Command::Start ? _startingName : QString()));
-    header += QStringLiteral("QGC_EXCLUDE=%1\n").arg(_quote(_excludeRegex));
-    header += QStringLiteral("QGC_SETUP=%1\n").arg(_quote(_setupScript));
-    header += QStringLiteral("QGC_EXTRA=%1\n").arg(_quote(_extraArgs));
+    header += QStringLiteral("QGC_CMD=%1\n").arg(TarSsh::quote(_commandName(command).toLower()));
+    header += QStringLiteral("QGC_DOMAIN=%1\n").arg(TarSsh::quote(_domainId));
+    header += QStringLiteral("QGC_DIR=%1\n").arg(TarSsh::quote(_bagFolder.isEmpty() ? d.bagFolder : _bagFolder));
+    header += QStringLiteral("QGC_PREFIX=%1\n").arg(TarSsh::quote(_bagPrefix.isEmpty() ? d.bagPrefix : _bagPrefix));
+    header += QStringLiteral("QGC_NAME=%1\n").arg(TarSsh::quote(command == Command::Start ? _startingName : QString()));
+    header += QStringLiteral("QGC_EXCLUDE=%1\n").arg(TarSsh::quote(_excludeRegex));
+    header += QStringLiteral("QGC_SETUP=%1\n").arg(TarSsh::quote(_setupScript));
+    header += QStringLiteral("QGC_EXTRA=%1\n").arg(TarSsh::quote(_extraArgs));
     return header + body;
 }
 
 QStringList TarRosbagRecorder::_sshArguments(const QString &host) const
 {
-    QStringList args{
-        QStringLiteral("-o"), QStringLiteral("BatchMode=yes"),
-        QStringLiteral("-o"), QStringLiteral("ConnectTimeout=8"),
-        QStringLiteral("-o"), QStringLiteral("StrictHostKeyChecking=accept-new"),
-        QStringLiteral("-o"), QStringLiteral("ServerAliveInterval=5"),
-        QStringLiteral("-o"), QStringLiteral("ServerAliveCountMax=3"),
-    };
-    if (!_sshKey.isEmpty()) {
-        args << QStringLiteral("-i") << _sshKey;
-    }
-    args << host << QStringLiteral("bash -s");
-    return args;
-}
-
-QString TarRosbagRecorder::_sshProgram()
-{
-#ifdef Q_OS_WIN
-    // Prefer the Windows OpenSSH client (uses %USERPROFILE%\.ssh) over any ssh found first on PATH.
-    const QString system = QStringLiteral("C:/Windows/System32/OpenSSH/ssh.exe");
-    if (QFileInfo::exists(system)) {
-        return system;
-    }
-#endif
-    const QString found = QStandardPaths::findExecutable(QStringLiteral("ssh"));
-    return found.isEmpty() ? QStringLiteral("ssh") : found;
-}
-
-QString TarRosbagRecorder::_scpProgram()
-{
-#ifdef Q_OS_WIN
-    const QString system = QStringLiteral("C:/Windows/System32/OpenSSH/scp.exe");
-    if (QFileInfo::exists(system)) {
-        return system;
-    }
-#endif
-    const QString found = QStandardPaths::findExecutable(QStringLiteral("scp"));
-    return found.isEmpty() ? QStringLiteral("scp") : found;
-}
-
-QString TarRosbagRecorder::_quote(const QString &value)
-{
-    QString quoted = value;
-    quoted.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
-    return QLatin1Char('\'') + quoted + QLatin1Char('\'');
+    return TarSsh::bashArguments(host, _sshKey);
 }
 
 QString TarRosbagRecorder::_commandName(Command command)

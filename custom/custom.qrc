@@ -7,11 +7,17 @@
         <file alias="AssistantPanel.qml">res/qml/AssistantPanel.qml</file>
         <file alias="RosbagIndicator.qml">res/qml/RosbagIndicator.qml</file>
         <file alias="RosbagIndicatorPage.qml">res/qml/RosbagIndicatorPage.qml</file>
+        <file alias="HealthIndicator.qml">res/qml/HealthIndicator.qml</file>
+        <file alias="HealthPanel.qml">res/qml/HealthPanel.qml</file>
     </qresource>
     <qresource prefix="/tar/router">
         <file alias="main.conf">res/router/main.conf</file>
     </qresource>
     <qresource prefix="/tar/rosbag">
         <file alias="rosbag_ctl.sh">res/rosbag/rosbag_ctl.sh</file>
+    </qresource>
+    <qresource prefix="/tar/health">
+        <file alias="health_monitor.sh">res/health/health_monitor.sh</file>
+        <file alias="health_monitor.py">res/health/health_monitor.py</file>
     </qresource>
 </RCC>

@@ -136,6 +136,66 @@ vehicle can start or stop while the other records, and **Start Both / Stop Both*
   - `res/rosbag/rosbag_ctl.sh`: runs on the companion.
   - `res/qml/RosbagIndicator.qml` and `RosbagIndicatorPage.qml`: the toolbar indicator and its page.
 
+## Vehicle health sidebar
+
+The **stethoscope** toolbar indicator shows one dot per vehicle: green = all OK, orange = warning, red (blinking) =
+problem, grey = unreachable / no data yet. Click it to open the health sidebar (right edge; it sits left of the
+Claude sidebar when both are open; drag its left edge to resize).
+
+- **What it shows, per vehicle.**
+  - Summary line (first problem, or "N problems" with the full list under it) and an **ARMED** badge from
+    `/fmu/out/vehicle_control_mode.flag_armed`.
+  - **Network**: ping RTT and loss over the last 15 pings to the address QGC uses (Tailscale or field router),
+    the monitor session state, the ROS distro/domain, and the vehicle's Wi-Fi (SSID, signal in dBm/%, IP).
+    The ground station's mode and SSID are in the header.
+  - **Topics**: the expected list with measured rate vs expected. Red = no publisher, or a publisher but 0 Hz;
+    orange = below expected minus tolerance, or the message type is not importable on the vehicle (setup script);
+    grey = measuring / no data; blue = informational (`/dice_coords`).
+  - **Services**: `systemctl` state, restarts, time since it became active (orange if it restarted in the last
+    minute: a crash loop under `Restart=always`).
+  - **System**: free space in the bag folder's file system, CPU % and load, hottest thermal zone, memory, uptime,
+    and the monitor's own CPU use.
+  - **All topics on the domain** (collapsed on the UAV): every topic with its publisher count, and the rate of the
+    lightweight ones when "Measure the rate of every lightweight topic" is on (default on the UGV).
+- **How it works.**
+  - Ping every 2 s from this PC (`ping -n 1 -w 1000`; a TCP connect to port 22 if `ping` cannot run). Pings run
+    even when ssh fails, so "unreachable" and "reachable but ssh/ROS broken" (red) look different.
+  - While the vehicle answers pings, **one persistent ssh session** per vehicle (same Windows OpenSSH options and
+    key as the bag recorder) pipes `res/health/health_monitor.sh` + `health_monitor.py` to `bash -s`. It sources
+    `/opt/ros/<distro>` and the setup scripts, sets `ROS_DOMAIN_ID`, and runs one Python/rclpy process that prints
+    a JSON line every 2 s. Nothing is installed on the vehicle.
+  - Topic rates are measured on the vehicle with best-effort subscriptions and raw (undeserialized) messages,
+    drained with `take_message()` every 0.1 s instead of an executor. Types come from the ROS graph.
+  - Read-only: no publishing, service calls or restarts. `/camera/image_raw*`, `/camera/camera_info`,
+    `/Laser_map` and `/cloud_registered*` are never subscribed to (camera-pub starts capturing for any
+    subscriber); among discovered topics, point clouds, images, maps and paths are not measured.
+  - The session is restarted with backoff (2 s doubling to 60 s) when it fails or no report arrives for 25 s, and
+    right away when the network or a setting changes. QGC writes a newline every 2 s; the remote monitor exits when
+    its stdin closes or those stop for 20 s, so it never outlives the session.
+- **Thresholds.** Topic: green at or above `expected x (1 - tolerance)`. Disk: orange < 5 GB, red < 1 GB free.
+  Temperature: orange >= 80 °C, red >= 95 °C. Wi-Fi: orange <= -75 dBm, red <= -85 dBm. Ping: orange at >= 20 %
+  loss or > 250 ms. CPU >= 95 % and low memory (< 10 %) are shown orange; CPU is not counted as a problem.
+- **Settings** (sidebar > Settings, saved under `TarHealth/<uav|ugv>`): monitor on/off, the expected-topic list
+  (`<topic> <expected Hz> [tolerance %] [info] [presence]`, `#` comments), the systemd units, and "measure every
+  lightweight topic". The ssh key, `ROS_DOMAIN_ID`, setup scripts and bag folder are the **Bag recorder's**
+  settings for the same vehicle (editable in either place).
+
+  | | UAV default | UGV default |
+  |---|---|---|
+  | Topics | `/unilidar/cloud 4 40`, `/unilidar/imu 250 20`, `/l2c/imu 250 20`, `/aft_mapped_to_init 84 30`, `/fmu/out/vehicle_odometry 80 30`, `/fmu/out/sensor_combined 80 30`, `/fmu/out/vehicle_attitude 80 30`, `/fmu/out/vehicle_control_mode 2 50`, `/yolo/detections 20 50`, `/dice_coords 0 0 info` | `/dice_coords 0 0 info` |
+  | Services | `unilidar l2-imu-corrector point-lio uxrce_agent camera-relay yolo-stream dice-coords dice-bridge mavlink-router` | none |
+  | Measure all lightweight topics | off | on |
+
+- **Code.**
+  - `src/Health/TarHealth.{h,cc}`: both vehicles and the sidebar state (`tarHealth` in QML).
+  - `src/Health/TarHealthMonitor.{h,cc}`: one vehicle (ping, ssh session, report parsing, settings).
+  - `src/Health/TarHealthLogic.{h,cc}`: topic-list format and the green/orange/red rules (no Qt GUI).
+  - `src/Field/TarSsh.{h,cc}`: ssh/scp program, options and quoting shared with the bag recorder.
+  - `res/health/health_monitor.{sh,py}`: runs on the vehicle.
+  - `res/qml/HealthIndicator.qml`, `HealthPanel.qml`: toolbar indicator and sidebar.
+  - Tests: `test/TarHealthLogicTest.cc` (`cmake --build build --target tar_health_test`, then run
+    `build\tar_health_test.exe`) and `test/health_monitor_test.py` (`python custom\test\health_monitor_test.py`).
+
 ## Claude chat sidebar
 
 Click the chat-bubble icon in the toolbar to open a Claude chat panel on the right side of the window. Drag its left edge to resize it.

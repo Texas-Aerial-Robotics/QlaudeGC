@@ -82,7 +82,9 @@ Two vehicles are hard-coded, each with a Tailscale and a field-router address:
   mavlink-router on port 14550 (local ports 14561/14562/14571/14572). They are created at startup if missing, and
   put back if their address or port was edited.
 - **Network detection.** Every 10 s QGC reads the PC's Wi-Fi name (`netsh wlan` on Windows, `nmcli` on Linux):
-  `TAR-RAVC` means the field router; `utexas`, `utexas-iot` and anything else mean Tailscale. When it changes, the
+  `TAR-RAVC` means the field router; `utexas`, `utexas-iot` and anything else mean Tailscale. macOS does not give
+  the Wi-Fi name to an app without Location permission, so there the Mac having an address on the router's LAN
+  (192.168.0.x) means the field router (any other 192.168.0.x network is mistaken for it). When it changes, the
   matching pair of links is connected and the other pair disconnected; manual connects/disconnects are left alone
   until the network changes again. The bag recorders use the same address.
 - **Code.** `src/Field/TarFieldNetwork.{h,cc}`.

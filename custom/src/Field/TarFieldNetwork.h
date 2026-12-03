@@ -28,7 +28,7 @@ struct TarFieldVehicle
 ///
 /// The ground station's Wi-Fi decides how the vehicles are reached: on the campus Wi-Fi (utexas, utexas-iot)
 /// over Tailscale, on the field router (TAR-RAVC) over its LAN. Anything else (Ethernet, other Wi-Fi) uses
-/// Tailscale. Four UDP comm links (uav-tail, uav-router, ugv-tail, ugv-router) to each vehicle's
+/// Tailscale. macOS hides the Wi-Fi name, so there an address on the router's LAN (192.168.0.x) means the router. Four UDP comm links (uav-tail, uav-router, ugv-tail, ugv-router) to each vehicle's
 /// mavlink-router (port 14550) are created at startup if missing; when the network changes, the matching
 /// pair is connected and the other pair disconnected. Manual connects/disconnects are left alone until the
 /// network changes again. The ROS bag recorders use the same address choice (host()).
@@ -64,7 +64,7 @@ signals:
 
 private:
     void _detect();
-    void _detected(const QString &ssid);
+    void _detected(const QString &ssid, Mode mode, const QString &lanAddress = QString());
     void _ensureLinks();
     void _connectLinksForMode();
 
@@ -73,6 +73,7 @@ private:
     static constexpr int kDetectIntervalMs = 10000;
 
     QString _ssid;
+    QString _lanAddress;    ///< macOS only: this computer's address on the field router LAN ("" = not on it)
     Mode _mode = Mode::Tail;
     bool _detectedOnce = false;
     QProcess *_process = nullptr;

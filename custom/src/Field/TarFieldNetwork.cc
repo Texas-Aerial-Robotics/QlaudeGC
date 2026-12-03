@@ -3,6 +3,8 @@
 #include <QtCore/QProcess>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QStringList>
+#include <QtNetwork/QHostAddress>
+#include <QtNetwork/QNetworkInterface>
 
 #include "LinkConfiguration.h"
 #include "LinkManager.h"
@@ -57,6 +59,23 @@ void applyUdpSettings(UDPConfiguration *udp, quint16 localPort, const QString &i
     udp->addHost(ip, TarFieldNetwork::kVehicleMavlinkPort);
 }
 
+#if !defined(Q_OS_WIN) && !defined(Q_OS_LINUX)
+// This computer's address on the field router's LAN (the /24 of the vehicles' router addresses), or null.
+QHostAddress fieldRouterLanAddress()
+{
+    const QList<QHostAddress> addresses = QNetworkInterface::allAddresses();
+    for (const TarFieldVehicle &v : TarFieldNetwork::vehicles()) {
+        const QHostAddress routerIp(v.routerIp);
+        for (const QHostAddress &a : addresses) {
+            if (a.protocol() == QAbstractSocket::IPv4Protocol && !a.isLoopback() && a != routerIp && a.isInSubnet(routerIp, 24)) {
+                return a;
+            }
+        }
+    }
+    return QHostAddress();
+}
+#endif
+
 } // namespace
 
 TarFieldNetwork::TarFieldNetwork(QObject *parent)
@@ -94,7 +113,10 @@ void TarFieldNetwork::init()
 
 QString TarFieldNetwork::modeText() const
 {
-    const QString network = _ssid.isEmpty() ? tr("no Wi-Fi detected") : _ssid;
+    QString network = _ssid.isEmpty() ? tr("no Wi-Fi detected") : _ssid;
+    if (_ssid.isEmpty() && !_lanAddress.isEmpty()) {
+        network = tr("field router LAN (%1)").arg(_lanAddress);
+    }
     return _mode == Mode::Router ? tr("%1: field router addresses (-router)").arg(network)
                                  : tr("%1: Tailscale addresses (-tail)").arg(network);
 }
@@ -127,9 +149,12 @@ void TarFieldNetwork::_detect()
     _process->setProgram(QStringLiteral("nmcli"));
     _process->setArguments({QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("ACTIVE,SSID"), QStringLiteral("dev"), QStringLiteral("wifi")});
 #else
+    // macOS does not give the Wi-Fi name to an app without Location permission, so go by the address instead:
+    // an address on the field router's LAN means the field router.
     _process->deleteLater();
     _process = nullptr;
-    _detected(QString());
+    const QHostAddress lan = fieldRouterLanAddress();
+    _detected(QString(), lan.isNull() ? Mode::Tail : Mode::Router, lan.isNull() ? QString() : lan.toString());
     return;
 #endif
     (void) connect(_process, &QProcess::finished, this, [this]() {
@@ -152,27 +177,27 @@ void TarFieldNetwork::_detect()
             }
         }
 #endif
-        _detected(ssid);
+        _detected(ssid, _modeForSsid(ssid));
     });
     (void) connect(_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart && _process) {
             _process->deleteLater();
             _process = nullptr;
-            _detected(QString());
+            _detected(QString(), Mode::Tail);
         }
     });
     _process->start();
 }
 
-void TarFieldNetwork::_detected(const QString &ssid)
+void TarFieldNetwork::_detected(const QString &ssid, Mode mode, const QString &lanAddress)
 {
-    const Mode mode = _modeForSsid(ssid);
-    if (_detectedOnce && ssid == _ssid && mode == _mode) {
+    if (_detectedOnce && ssid == _ssid && mode == _mode && lanAddress == _lanAddress) {
         return;
     }
     const bool modeChanged = !_detectedOnce || mode != _mode;
     _detectedOnce = true;
     _ssid = ssid;
+    _lanAddress = lanAddress;
     _mode = mode;
     qCInfo(TarFieldNetworkLog) << "Network:" << modeText();
     if (modeChanged) {

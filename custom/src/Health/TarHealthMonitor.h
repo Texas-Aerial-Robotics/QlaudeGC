@@ -54,6 +54,10 @@ class TarHealthMonitor : public QObject
     Q_PROPERTY(bool     reachable           READ reachable          NOTIFY updated)
     Q_PROPERTY(int      pingLevel           READ pingLevel          NOTIFY updated)
     Q_PROPERTY(QString  pingText            READ pingText           NOTIFY updated)
+    /// Last kPingGraphSamples pings for the graph: wall-clock ms and round trip in ms (-1 = lost), oldest first.
+    Q_PROPERTY(QList<qreal> pingTimes       READ pingTimes          NOTIFY pingHistoryChanged)
+    Q_PROPERTY(QList<qreal> pingRtts        READ pingRtts           NOTIFY pingHistoryChanged)
+    Q_PROPERTY(double   pingWarnMs          READ pingWarnMs         CONSTANT)
     Q_PROPERTY(QString  sshState            READ sshState           NOTIFY updated)   ///< off, waiting, connecting, running, retry
     Q_PROPERTY(int      sshLevel            READ sshLevel           NOTIFY updated)
     Q_PROPERTY(QString  sshText             READ sshText            NOTIFY updated)
@@ -105,6 +109,9 @@ public:
     bool reachable() const { return _pingOkRecently(); }
     int pingLevel() const { return _pingVerdict.level; }
     QString pingText() const { return _pingVerdict.text; }
+    QList<qreal> pingTimes() const { return _pingTimes; }
+    QList<qreal> pingRtts() const { return _pingRtts; }
+    static double pingWarnMs() { return TarHealthLogic::kRttWarnMs; }
     QString sshState() const { return _sshState; }
     int sshLevel() const { return _sshLevel; }
     QString sshText() const { return _sshText; }
@@ -131,6 +138,7 @@ signals:
     void hostChanged();
     void settingsChanged();
     void updated();
+    void pingHistoryChanged();
     void logChanged();
 
 private:
@@ -154,6 +162,7 @@ private:
     static constexpr int kTickMs = 2000;
     static constexpr int kPingTimeoutMs = 1000;
     static constexpr int kPingHistory = 15;
+    static constexpr int kPingGraphSamples = 900;   ///< 30 min at one ping per tick
     static constexpr qint64 kReachableWindowMs = 10000;
     static constexpr qint64 kFreshMs = 8000;
     static constexpr qint64 kNoDataRestartMs = 25000;
@@ -184,6 +193,8 @@ private:
     QElapsedTimer _tcpProbeTimer;
     bool _useTcpProbe = false;
     QList<bool> _pingHistory;
+    QList<qreal> _pingTimes;
+    QList<qreal> _pingRtts;
     double _lastRttMs = -1;
     qint64 _lastPingOkMs = 0;
     TarHealthLogic::Verdict _pingVerdict;

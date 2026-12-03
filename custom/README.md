@@ -148,6 +148,10 @@ Claude sidebar when both are open; drag its left edge to resize).
   - **Network**: ping RTT and loss over the last 15 pings to the address QGC uses (Tailscale or field router),
     the monitor session state, the ROS distro/domain, and the vehicle's Wi-Fi (SSID, signal in dBm/%, IP).
     The ground station's mode and SSID are in the header.
+  - **Ping history** (drop-down under Ping): every ping over the last 30 min as one bar per pixel column (worst RTT
+    in it), orange above 250 ms, red where a ping was lost, with the 250 ms line dashed. The collapsed line shows
+    the max RTT and when, the rolling average over the last minute and the lost count; hovering the graph shows that ping's time and RTT.
+    Cleared when the address changes.
   - **Topics**: the expected list with measured rate vs expected. Red = no publisher, or a publisher but 0 Hz;
     orange = below expected minus tolerance, or the message type is not importable on the vehicle (setup script);
     grey = measuring / no data; blue = informational (`/dice_coords`).

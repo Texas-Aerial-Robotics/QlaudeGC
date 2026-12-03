@@ -228,6 +228,9 @@ void TarHealthMonitor::_networkChanged()
     _appendLog(tr("Network changed: now using %1").arg(h));
     _lastHost = h;
     _pingHistory.clear();
+    _pingTimes.clear();
+    _pingRtts.clear();
+    emit pingHistoryChanged();
     _lastPingOkMs = 0;
     _lastRttMs = -1;
     _pingVerdict = classifyPing(false, 0, -1, false);
@@ -367,6 +370,13 @@ void TarHealthMonitor::_pingDone(bool ok, double rttMs)
     while (_pingHistory.size() > kPingHistory) {
         _pingHistory.removeFirst();
     }
+    _pingTimes.append(static_cast<qreal>(nowMs()));
+    _pingRtts.append(ok ? qMax(rttMs, 0.0) : -1.0);
+    while (_pingTimes.size() > kPingGraphSamples) {
+        _pingTimes.removeFirst();
+        _pingRtts.removeFirst();
+    }
+    emit pingHistoryChanged();
     if (ok) {
         _lastPingOkMs = nowMs();
         _lastRttMs = rttMs;

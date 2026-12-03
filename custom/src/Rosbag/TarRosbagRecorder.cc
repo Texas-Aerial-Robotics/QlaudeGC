@@ -55,10 +55,11 @@ TarRosbagRecorder::Defaults TarRosbagRecorder::_defaults(const QString &vehicleI
                 QStringLiteral("^(/Laser_map|/cloud_registered|/cloud_registered_body|/cloud_effected|/path)$"),
                 QStringLiteral("~/LIDARSLAM/autostart/ros_env.sh ~/tar_ws/install/setup.bash")};
     }
-    // Drone: domain 1, workspace raytheon-2027-drone (px4_msgs, dice_msgs). The raw camera overruns the eMMC;
-    // Point-LIO's /path and high-rate /aft_mapped_to_init are left out.
+    // Drone: domain 1, workspace raytheon-2027-drone (px4_msgs, dice_msgs). The uncompressed images (the camera
+    // and the YOLO detector's annotated feed, ~39 MB/s) overrun the eMMC; Point-LIO's /path grows without bound.
+    // /camera/image_raw/compressed and Point-LIO's odometry (/aft_mapped_to_init) are recorded.
     return {QStringLiteral("1"), QStringLiteral("~/QGC_bags"), QStringLiteral("uav"),
-            QStringLiteral("^(/camera/image_raw|/path|/aft_mapped_to_init)$"),
+            QStringLiteral("^(/camera/image_raw|/yolo/image_annotated|/path)$"),
             QStringLiteral("~/raytheon-2027-drone/install/setup.bash")};
 }
 

@@ -118,11 +118,11 @@ vehicle can start or stop while the other records, and **Start Both / Stop Both*
   | `ROS_DOMAIN_ID` | 1 | 2 |
   | Bag folder | `~/QGC_bags` | `~/QGC_bags` |
   | Bag name prefix | `uav` | `ugv` |
-  | Exclude regex | `^(/camera/image_raw\|/path\|/aft_mapped_to_init)$` | `^(/Laser_map\|/cloud_registered\|/cloud_registered_body\|/cloud_effected\|/path)$` |
+  | Exclude regex | `^(/camera/image_raw\|/yolo/image_annotated\|/path)$` | `^(/Laser_map\|/cloud_registered\|/cloud_registered_body\|/cloud_effected\|/path)$` |
   | Setup scripts (space-separated) | `~/raytheon-2027-drone/install/setup.bash` | `~/LIDARSLAM/autostart/ros_env.sh ~/tar_ws/install/setup.bash` |
   | Extra `ros2 bag record` arguments | blank | blank |
 
-  - UAV: the raw camera overruns the Orin Nano eMMC; Point-LIO's `/path` grows and `/aft_mapped_to_init` is high-rate.
+  - UAV: the uncompressed images (`/camera/image_raw` and the YOLO detector's `/yolo/image_annotated`, ~39 MB/s) overrun the Orin Nano eMMC and Point-LIO's `/path` grows. `/camera/image_raw/compressed` and Point-LIO's odometry (`/aft_mapped_to_init`) are recorded.
   - UGV: FAST-LIO's registered clouds and map are large and `/path` grows. Its setup scripts provide the Livox
     message type (`livox_ros_driver2/CustomMsg`), the rover's Fast DDS profile and `tar_ws` messages.
   - `/opt/ros/<distro>` is found automatically. The exclude flag is picked per distro: `--exclude` on Humble,

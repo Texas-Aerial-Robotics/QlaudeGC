@@ -219,7 +219,8 @@ def read_file(path):
     try:
         with open(path) as f:
             return f.read()
-    except OSError:
+    except (OSError, TypeError, ValueError):
+        # Jetson cvN-thermal zones return EAGAIN while the DLA is off, which Python 3.10 text IO raises as TypeError
         return None
 
 

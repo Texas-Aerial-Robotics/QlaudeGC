@@ -19,5 +19,6 @@
     <qresource prefix="/tar/health">
         <file alias="health_monitor.sh">res/health/health_monitor.sh</file>
         <file alias="health_monitor.py">res/health/health_monitor.py</file>
+        <file alias="slam_restart.sh">res/health/slam_restart.sh</file>
     </qresource>
 </RCC>

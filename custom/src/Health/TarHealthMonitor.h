@@ -73,6 +73,14 @@ class TarHealthMonitor : public QObject
     Q_PROPERTY(QVariantMap  system          READ system             NOTIFY updated)
     Q_PROPERTY(QStringList log              READ log                NOTIFY logChanged)
 
+    // SLAM restart (Point-LIO on the drone, FAST-LIO on the rover): a one-shot ssh command, separate from the
+    // monitor session. Refused while the vehicle is armed: a restart clears the map and resets the pose.
+    Q_PROPERTY(QString  slamName            READ slamName           CONSTANT)
+    Q_PROPERTY(bool     slamRestartAllowed  READ slamRestartAllowed NOTIFY updated)
+    Q_PROPERTY(bool     slamRestartBusy     READ slamRestartBusy    NOTIFY slamRestartChanged)
+    Q_PROPERTY(bool     slamRestartFailed   READ slamRestartFailed  NOTIFY slamRestartChanged)
+    Q_PROPERTY(QString  slamRestartMessage  READ slamRestartMessage NOTIFY slamRestartChanged)
+
 public:
     TarHealthMonitor(const TarFieldVehicle &vehicle, TarFieldNetwork *network, TarRosbagRecorder *recorder,
                      QObject *parent = nullptr);
@@ -81,6 +89,8 @@ public:
     /// Ends the ssh session now (restarted on the next tick unless disabled).
     Q_INVOKABLE void restart();
     Q_INVOKABLE void restoreDefaults();
+    /// Restarts the vehicle's SLAM over ssh. Does nothing but report a message while the vehicle is armed.
+    Q_INVOKABLE void restartSlam();
     /// Kills the ssh session and stops all timers (application exit).
     void shutdown();
 
@@ -127,6 +137,12 @@ public:
     QVariantMap system() const { return _system; }
     QStringList log() const { return _log; }
 
+    QString slamName() const { return slamDefaults(_vehicle.id).name; }
+    bool slamRestartAllowed() const { return _armed != 1 && !_slamProcess && !slamName().isEmpty(); }
+    bool slamRestartBusy() const { return _slamProcess != nullptr; }
+    bool slamRestartFailed() const { return _slamFailed; }
+    QString slamRestartMessage() const { return _slamMessage; }
+
     struct Defaults {
         QString topics;
         QString services;
@@ -134,12 +150,22 @@ public:
     };
     static Defaults defaults(const QString &vehicleId);
 
+    /// How SLAM is restarted on a vehicle: a std_srvs/Trigger service, or systemd units (see slam_restart.sh).
+    struct SlamDefaults {
+        QString name;       ///< for the button, e.g. "Point-LIO"; empty = no SLAM restart for this vehicle
+        QString service;
+        QString units;
+        QString stateFile;
+    };
+    static SlamDefaults slamDefaults(const QString &vehicleId);
+
 signals:
     void hostChanged();
     void settingsChanged();
     void updated();
     void pingHistoryChanged();
     void logChanged();
+    void slamRestartChanged();
 
 private:
     void _tick();
@@ -153,6 +179,7 @@ private:
     void _rebuild();
     void _networkChanged();
     void _appendLog(const QString &message);
+    void _slamFinished(bool failed, const QString &message);
     void _setSsh(const QString &state, TarHealthLogic::Level level, const QString &text);
     QString _script() const;
     QString _sessionKey() const;
@@ -212,6 +239,11 @@ private:
     QString _sshState = QStringLiteral("waiting");
     TarHealthLogic::Level _sshLevel = TarHealthLogic::Unknown;
     QString _sshText;
+
+    // SLAM restart
+    QProcess *_slamProcess = nullptr;
+    bool _slamFailed = false;
+    QString _slamMessage;
 
     // Last report
     QJsonObject _report;

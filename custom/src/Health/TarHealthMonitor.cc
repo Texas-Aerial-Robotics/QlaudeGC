@@ -23,6 +23,8 @@ constexpr const char *kSettingsGroup = "TarHealth";
 constexpr const char *kShellResource = ":/tar/health/health_monitor.sh";
 constexpr const char *kPythonResource = ":/tar/health/health_monitor.py";
 constexpr const char *kPythonMarker = "@QGC_HEALTH_MONITOR_PY@";
+constexpr const char *kSlamRestartResource = ":/tar/health/slam_restart.sh";
+constexpr int kSlamRestartTimeoutMs = 70000;
 constexpr quint16 kSshPort = 22;
 
 qint64 nowMs()
@@ -115,7 +117,7 @@ TarHealthMonitor::~TarHealthMonitor()
 void TarHealthMonitor::shutdown()
 {
     _tickTimer.stop();
-    for (QProcess *p : {_process, _pingProcess}) {
+    for (QProcess *p : {_process, _pingProcess, _slamProcess}) {
         if (p) {
             p->disconnect(this);
             p->kill();
@@ -124,6 +126,7 @@ void TarHealthMonitor::shutdown()
     }
     _process = nullptr;
     _pingProcess = nullptr;
+    _slamProcess = nullptr;
     if (_tcpProbe) {
         _tcpProbe->disconnect(this);
         _tcpProbe->abort();
@@ -217,6 +220,103 @@ void TarHealthMonitor::restart()
     _nextStartMs = 0;
     _stopSession(tr("Restart requested"), false);
     _tick();
+}
+
+TarHealthMonitor::SlamDefaults TarHealthMonitor::slamDefaults(const QString &vehicleId)
+{
+    if (vehicleId == QLatin1String("ugv")) {
+        // Rover: the same units its lidar watchdog restarts; the bridge's state file carries PX4's arming state.
+        return {QStringLiteral("FAST-LIO"), QString(), QStringLiteral("fastlio.service px4bridge.service"),
+                QStringLiteral("/tmp/fastlio_px4_bridge.state")};
+    }
+    if (vehicleId == QLatin1String("uav")) {
+        // Drone: slam-reset.service restarts point-lio.service and refuses while armed.
+        return {QStringLiteral("Point-LIO"), QStringLiteral("/slam/reset"), QString(), QString()};
+    }
+    return {};
+}
+
+void TarHealthMonitor::restartSlam()
+{
+    const SlamDefaults d = slamDefaults(_vehicle.id);
+    if (d.name.isEmpty() || _slamProcess) {
+        return;
+    }
+    if (_armed == 1) {
+        _slamFinished(true, tr("Refused: %1 is armed. Disarm before restarting %2.").arg(_vehicle.label, d.name));
+        return;
+    }
+    const QString h = host();
+    if (h.isEmpty()) {
+        _slamFinished(true, tr("No address for %1 on this network").arg(_vehicle.label));
+        return;
+    }
+
+    QString script;
+    script += QStringLiteral("QGC_DOMAIN=%1\n").arg(TarSsh::quote(_recorder ? _recorder->domainId() : QString()));
+    script += QStringLiteral("QGC_SETUP=%1\n").arg(TarSsh::quote(_recorder ? _recorder->setupScript() : QString()));
+    script += QStringLiteral("QGC_SLAM_SERVICE=%1\n").arg(TarSsh::quote(d.service));
+    script += QStringLiteral("QGC_SLAM_UNITS=%1\n").arg(TarSsh::quote(d.units));
+    script += QStringLiteral("QGC_SLAM_STATE=%1\n").arg(TarSsh::quote(d.stateFile));
+    script += TarSsh::readScript(QString::fromLatin1(kSlamRestartResource));
+
+    _slamProcess = new QProcess(this);
+    _slamProcess->setProgram(TarSsh::sshProgram());
+    _slamProcess->setArguments(TarSsh::bashArguments(h, _recorder ? _recorder->sshKey() : QString()));
+    QProcess *process = _slamProcess;
+    (void) connect(process, &QProcess::finished, this, [this, process](int exitCode, QProcess::ExitStatus) {
+        if (process != _slamProcess) {
+            return;
+        }
+        const QStringList lines = QString::fromUtf8(process->readAllStandardOutput()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (const QString &line : lines) {
+            if (line.startsWith(QLatin1String("OK="))) {
+                _slamFinished(false, line.mid(3).trimmed());
+                return;
+            }
+            if (line.startsWith(QLatin1String("ERROR="))) {
+                _slamFinished(true, line.mid(6).trimmed());
+                return;
+            }
+        }
+        const QString err = QString::fromUtf8(process->readAllStandardError()).trimmed();
+        _slamFinished(true, tr("ssh exited with code %1: %2").arg(exitCode).arg(err.isEmpty() ? tr("no output") : err.split(QLatin1Char('\n')).constLast()));
+    });
+    (void) connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart && process == _slamProcess) {
+            _slamFinished(true, tr("Could not run ssh (%1)").arg(TarSsh::sshProgram()));
+        }
+    });
+    QTimer::singleShot(kSlamRestartTimeoutMs, process, [this, process]() {
+        if (process == _slamProcess) {
+            _slamFinished(true, tr("No answer within %1 s").arg(kSlamRestartTimeoutMs / 1000));
+        }
+    });
+    _slamFailed = false;
+    _slamMessage = tr("Restarting %1...").arg(d.name);
+    _appendLog(tr("Restarting %1 on %2").arg(d.name, h));
+    emit slamRestartChanged();
+    emit updated();
+    process->start();
+    (void) process->write(script.toUtf8());
+    process->closeWriteChannel();
+}
+
+void TarHealthMonitor::_slamFinished(bool failed, const QString &message)
+{
+    if (_slamProcess) {
+        QProcess *process = _slamProcess;
+        _slamProcess = nullptr;
+        if (process->state() != QProcess::NotRunning) {
+            process->kill();
+        }
+        process->deleteLater();
+    }
+    _slamFailed = failed;
+    _slamMessage = message;
+    _appendLog(tr("%1 restart %2: %3").arg(slamName(), failed ? tr("failed") : tr("done"), message));
+    emit slamRestartChanged();
+    emit updated();
 }
 
 void TarHealthMonitor::_networkChanged()

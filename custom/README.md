@@ -170,12 +170,18 @@ Claude sidebar when both are open; drag its left edge to resize).
     a JSON line every 2 s. Nothing is installed on the vehicle.
   - Topic rates are measured on the vehicle with best-effort subscriptions and raw (undeserialized) messages,
     drained with `take_message()` every 0.1 s instead of an executor. Types come from the ROS graph.
-  - Read-only: no publishing, service calls or restarts. `/camera/image_raw*`, `/camera/camera_info`,
+  - The monitor session is read-only: no publishing, service calls or restarts. `/camera/image_raw*`, `/camera/camera_info`,
     `/Laser_map` and `/cloud_registered*` are never subscribed to (camera-pub starts capturing for any
     subscriber); among discovered topics, point clouds, images, maps and paths are not measured.
   - The session is restarted with backoff (2 s doubling to 60 s) when it fails or no report arrives for 25 s, and
     right away when the network or a setting changes. QGC writes a newline every 2 s; the remote monitor exits when
     its stdin closes or those stop for 20 s, so it never outlives the session.
+- **Restart Point-LIO / Restart FAST-LIO.** One button per vehicle, greyed out while the monitor reports the
+  vehicle armed (a restart clears the map and puts the pose back at the origin). It asks for confirmation, and
+  warns when the arming state is unknown. Each press is a one-shot ssh command (`res/health/slam_restart.sh`):
+  - UAV: calls `/slam/reset` (slam-reset.service), which restarts `point-lio.service` and itself refuses while armed.
+  - UGV: `sudo -n systemctl restart fastlio.service px4bridge.service`, refused on the rover when the bridge's
+    state file (`/tmp/fastlio_px4_bridge.state`) says armed.
 - **Thresholds.** Topic: green at or above `expected x (1 - tolerance)`. Disk: orange < 5 GB, red < 1 GB free.
   Temperature: orange >= 80 °C, red >= 95 °C. Wi-Fi: orange <= -75 dBm, red <= -85 dBm. Ping: orange at >= 20 %
   loss or > 250 ms. CPU >= 95 % and low memory (< 10 %) are shown orange; CPU is not counted as a problem.

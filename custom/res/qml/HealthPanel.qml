@@ -610,6 +610,64 @@ Rectangle {
                                 }
                             }
 
+                            // ---- SLAM restart: greyed out while armed (the map is cleared and the pose resets) ----
+                            RowLayout {
+                                id:                 slamRow
+                                Layout.fillWidth:   true
+                                Layout.topMargin:   _margin / 2
+                                visible:            m.slamName !== ""
+                                spacing:            _margin / 2
+
+                                property bool confirming: false
+                                readonly property bool allowed: m.slamRestartAllowed
+                                onAllowedChanged:   if (!allowed) confirming = false
+
+                                QGCButton {
+                                    visible:    !slamRow.confirming
+                                    text:       m.slamRestartBusy ? qsTr("Restarting %1...").arg(m.slamName) : qsTr("Restart %1").arg(m.slamName)
+                                    enabled:    slamRow.allowed
+                                    onClicked:  slamRow.confirming = true
+                                }
+                                QGCLabel {
+                                    visible:            !slamRow.confirming && m.armed === 1
+                                    Layout.fillWidth:   true
+                                    text:               qsTr("Disarm to restart")
+                                    font.pointSize:     ScreenTools.smallFontPointSize
+                                    elide:              Text.ElideRight
+                                }
+                                QGCLabel {
+                                    visible:            slamRow.confirming
+                                    Layout.fillWidth:   true
+                                    text:               (m.armed === 0 ? qsTr("Clears the map and resets the pose to the origin.")
+                                                                       : qsTr("Arming state unknown. Clears the map and resets the pose to the origin."))
+                                    color:              m.armed === 0 ? qgcPal.text : qgcPal.colorOrange
+                                    wrapMode:           Text.WordWrap
+                                    font.pointSize:     ScreenTools.smallFontPointSize
+                                }
+                                QGCButton {
+                                    visible:    slamRow.confirming
+                                    text:       qsTr("Restart")
+                                    enabled:    slamRow.allowed
+                                    onClicked:  {
+                                        slamRow.confirming = false
+                                        m.restartSlam()
+                                    }
+                                }
+                                QGCButton {
+                                    visible:    slamRow.confirming
+                                    text:       qsTr("Cancel")
+                                    onClicked:  slamRow.confirming = false
+                                }
+                            }
+                            QGCLabel {
+                                Layout.fillWidth:   true
+                                visible:            m.slamRestartMessage !== "" && !m.slamRestartBusy
+                                text:               m.slamRestartMessage
+                                color:              m.slamRestartFailed ? qgcPal.colorRed : qgcPal.text
+                                wrapMode:           Text.WordWrap
+                                font.pointSize:     ScreenTools.smallFontPointSize
+                            }
+
                             // ---- System ----
                             QGCLabel { text: qsTr("System"); font.bold: true; Layout.topMargin: _margin / 2; visible: m.system.hostname !== undefined && m.system.hostname !== "" }
                             Repeater {

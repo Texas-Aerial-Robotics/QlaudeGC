@@ -70,14 +70,15 @@ TarHealthMonitor::Defaults TarHealthMonitor::defaults(const QString &vehicleId)
                            "/unilidar/imu 250 20\n"
                            "/l2c/imu 250 20\n"
                            "/aft_mapped_to_init 84 30\n"
+                           "/fmu/in/vehicle_visual_odometry 26 30\n"
                            "/fmu/out/vehicle_odometry 80 30\n"
                            "/fmu/out/sensor_combined 80 30\n"
                            "/fmu/out/vehicle_attitude 80 30\n"
                            "/fmu/out/vehicle_control_mode 2 50\n"
                            "/yolo/detections 20 50\n"
                            "/dice_coords 0 0 info\n"),
-            QStringLiteral("unilidar l2-imu-corrector point-lio uxrce_agent camera-relay yolo-stream dice-coords "
-                           "dice-bridge mavlink-router"),
+            QStringLiteral("unilidar l2-imu-corrector point-lio pointlio-px4-bridge slam-reset uxrce_agent camera-relay "
+                           "yolo-stream dice-coords dice-bridge mavlink-router"),
             false};
 }
 

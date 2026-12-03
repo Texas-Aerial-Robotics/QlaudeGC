@@ -15,7 +15,7 @@ QGC_LOGGING_CATEGORY(TarFieldNetworkLog, "Custom.TarFieldNetwork")
 namespace {
 
 // Ground-station Wi-Fi networks on which the vehicles are reached over their field-router addresses.
-const QStringList kRouterSsids = {QStringLiteral("tar-ravc")};
+const QStringList kRouterSsids = {QStringLiteral("TAR-RAVC")};
 // Campus Wi-Fi: reach the vehicles over Tailscale (also the fallback for any other network).
 const QStringList kTailSsids = {QStringLiteral("utexas"), QStringLiteral("utexas-iot")};
 
@@ -138,7 +138,7 @@ void TarFieldNetwork::_detect()
         _process = nullptr;
         QString ssid;
 #if defined(Q_OS_WIN)
-        // "    SSID                   : tar-ravc" (not "BSSID"); first connected interface wins.
+        // "    SSID                   : TAR-RAVC" (not "BSSID"); first connected interface wins.
         static const QRegularExpression re(QStringLiteral("^\\s*SSID\\s*:\\s*(.+?)\\s*$"), QRegularExpression::MultilineOption);
         const QRegularExpressionMatch m = re.match(out);
         if (m.hasMatch()) {

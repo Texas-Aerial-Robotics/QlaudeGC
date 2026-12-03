@@ -413,7 +413,7 @@ QString TarAssistant::_systemPrompt() const
                "domain 1) and the UGV (rover Jetson, domain 2). rosbag_status, rosbag_start and rosbag_stop take "
                "vehicle = uav, ugv or both; each vehicle records independently. Start/stop need the user's approval. "
                "Addresses follow the ground station's Wi-Fi: Tailscale on utexas/utexas-iot, the field router on "
-               "tar-ravc (comm links uav-tail/uav-router/ugv-tail/ugv-router). Per-vehicle settings (topics excluded, "
+               "TAR-RAVC (comm links uav-tail/uav-router/ugv-tail/ugv-router). Per-vehicle settings (topics excluded, "
                "folder, ROS_DOMAIN_ID) are in the Bag toolbar indicator. Warn when free space on a companion is low.\n"
                "- Prefer the specific tools (parameters, app settings, comm links) when they fit. Every change shows the "
                "user an approval card. Commands that move or arm a vehicle are safety-critical: say exactly what will "

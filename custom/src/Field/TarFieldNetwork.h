@@ -16,7 +16,7 @@ struct TarFieldVehicle
     QString id;             ///< "uav" / "ugv"
     QString label;          ///< "UAV" / "UGV"
     QString tailIp;         ///< Tailscale address
-    QString routerIp;       ///< static address on the field router (tar-ravc)
+    QString routerIp;       ///< static address on the field router (TAR-RAVC)
     quint16 tailLocalPort;  ///< local UDP port of the <id>-tail comm link
     quint16 routerLocalPort;///< local UDP port of the <id>-router comm link
 
@@ -27,7 +27,7 @@ struct TarFieldVehicle
 /// Which network the ground station is on, and the TAR comm links that go with it.
 ///
 /// The ground station's Wi-Fi decides how the vehicles are reached: on the campus Wi-Fi (utexas, utexas-iot)
-/// over Tailscale, on the field router (tar-ravc) over its LAN. Anything else (Ethernet, other Wi-Fi) uses
+/// over Tailscale, on the field router (TAR-RAVC) over its LAN. Anything else (Ethernet, other Wi-Fi) uses
 /// Tailscale. Four UDP comm links (uav-tail, uav-router, ugv-tail, ugv-router) to each vehicle's
 /// mavlink-router (port 14550) are created at startup if missing; when the network changes, the matching
 /// pair is connected and the other pair disconnected. Manual connects/disconnects are left alone until the

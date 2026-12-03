@@ -36,7 +36,7 @@ Detailed documentation: [`custom/README.md`](custom/README.md).
 ### TAR vehicle links
 
 - **Hard-coded comm links** `uav-tail` (100.66.89.102), `uav-router` (192.168.0.100), `ugv-tail` (100.81.151.45) and `ugv-router` (192.168.0.200), UDP to each vehicle's mavlink-router on port 14550. Created at startup if missing.
-- **Picked by the Wi-Fi.** On the field router `tar-ravc` the `-router` pair is connected; on `utexas`, `utexas-iot` or anything else the `-tail` (Tailscale) pair. Switches automatically when the network changes.
+- **Picked by the Wi-Fi.** On the field router `TAR-RAVC` the `-router` pair is connected; on `utexas`, `utexas-iot` or anything else the `-tail` (Tailscale) pair. Switches automatically when the network changes.
 
 ### ROS bag recording
 

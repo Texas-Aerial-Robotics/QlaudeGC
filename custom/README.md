@@ -73,7 +73,7 @@ moving to a newer QGC tag is: fetch the tag, rebase the `tar-custom` branch, reb
 
 Two vehicles are hard-coded, each with a Tailscale and a field-router address:
 
-| Vehicle | Tailscale (`-tail`) | Field router `tar-ravc` (`-router`) | ROS domain |
+| Vehicle | Tailscale (`-tail`) | Field router `TAR-RAVC` (`-router`) | ROS domain |
 |---|---|---|---|
 | UAV (drone Jetson) | `100.66.89.102` | `192.168.0.100` | 1 |
 | UGV (rover Jetson) | `100.81.151.45` | `192.168.0.200` | 2 |
@@ -82,7 +82,7 @@ Two vehicles are hard-coded, each with a Tailscale and a field-router address:
   mavlink-router on port 14550 (local ports 14561/14562/14571/14572). They are created at startup if missing, and
   put back if their address or port was edited.
 - **Network detection.** Every 10 s QGC reads the PC's Wi-Fi name (`netsh wlan` on Windows, `nmcli` on Linux):
-  `tar-ravc` means the field router; `utexas`, `utexas-iot` and anything else mean Tailscale. When it changes, the
+  `TAR-RAVC` means the field router; `utexas`, `utexas-iot` and anything else mean Tailscale. When it changes, the
   matching pair of links is connected and the other pair disconnected; manual connects/disconnects are left alone
   until the network changes again. The bag recorders use the same address.
 - **Code.** `src/Field/TarFieldNetwork.{h,cc}`.

@@ -564,7 +564,7 @@ void TarMcpServer::_toolSetProperty(QTcpSocket *socket, const QJsonValue &id, co
     pending.rpcId = id;
     pending.lines << QStringLiteral("%1.%2:  %3 → %4").arg(path, propName, oldText.isEmpty() ? QStringLiteral("(empty)") : oldText, newText);
     QPointer<QObject> guard(obj);
-    pending.apply = [this, guard, path, propName, value](bool &ok) -> QString {
+    pending.apply = [guard, path, propName, value](bool &ok) -> QString {
         if (!guard) {
             ok = false;
             return QStringLiteral("%1 no longer exists; nothing was changed.").arg(path);

@@ -45,11 +45,21 @@ double number(const QJsonValue &value, double fallback = -1)
 TarHealthMonitor::Defaults TarHealthMonitor::defaults(const QString &vehicleId)
 {
     if (vehicleId == QLatin1String("ugv")) {
-        // The rover's stack is not in any TAR repo: only the bridged dice topic is known. Everything else on
-        // domain 2 shows up under "Discovered topics" with its rate; add expected topics here once known.
+        // Rover (rates measured on 2026-ravc-rover-jetson, domain 2): Livox lidar + IMU -> FAST-LIO (/Odometry)
+        // -> PX4 bridge (/fmu/in/vehicle_visual_odometry), PX4 status back over uXRCE, lidar map and Nav2 costmap.
+        // FAST-LIO's registered clouds are left out (large); anything else shows up under "Discovered topics".
         return {QStringLiteral("# <topic> <expected Hz> [tolerance %] [info] [presence]\n"
+                               "/livox/lidar 10 30\n"
+                               "/livox/imu 200 20\n"
+                               "/Odometry 10 30\n"
+                               "/fmu/in/vehicle_visual_odometry 10 30\n"
+                               "/fmu/out/vehicle_status_v1 2 50\n"
+                               "/field/grid 2 50\n"
+                               "/ugv/global_costmap/costmap 1 50\n"
                                "/dice_coords 0 0 info\n"),
-                QString(), true};
+                QStringLiteral("livox fastlio px4bridge uxrce_agent lidar-map lidar-watchdog tar-link nfc-reader "
+                               "mavlink-router"),
+                true};
     }
     // Drone (raytheon-2027-drone CLAUDE.md). /fmu/out/vehicle_status and vehicle_local_position do not decode
     // with this px4_msgs, so they are not used. /dice_coords only publishes above 1 m: informational.

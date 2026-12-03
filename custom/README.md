@@ -195,7 +195,7 @@ Claude sidebar when both are open; drag its left edge to resize).
   | | UAV default | UGV default |
   |---|---|---|
   | Topics | `/unilidar/cloud 4 40`, `/unilidar/imu 250 20`, `/l2c/imu 250 20`, `/aft_mapped_to_init 84 30`, `/fmu/in/vehicle_visual_odometry 26 30`, `/fmu/out/vehicle_odometry 80 30`, `/fmu/out/sensor_combined 80 30`, `/fmu/out/vehicle_attitude 80 30`, `/fmu/out/vehicle_control_mode 2 50`, `/yolo/detections 20 50`, `/dice_coords 0 0 info` | `/dice_coords 0 0 info` |
-  | Services | `unilidar l2-imu-corrector point-lio pointlio-px4-bridge slam-reset uxrce_agent camera-relay yolo-stream dice-coords dice-bridge mavlink-router` | none |
+  | Services | `unilidar l2-imu-corrector point-lio pointlio-px4-bridge slam-reset slam-watchdog uxrce_agent camera-relay yolo-stream dice-coords dice-bridge mavlink-router` | none |
   | Measure all lightweight topics | off | on |
 
 - **Code.**

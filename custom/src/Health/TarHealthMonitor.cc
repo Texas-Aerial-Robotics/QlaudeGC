@@ -77,8 +77,8 @@ TarHealthMonitor::Defaults TarHealthMonitor::defaults(const QString &vehicleId)
                            "/fmu/out/vehicle_control_mode 2 50\n"
                            "/yolo/detections 20 50\n"
                            "/dice_coords 0 0 info\n"),
-            QStringLiteral("unilidar l2-imu-corrector point-lio pointlio-px4-bridge slam-reset uxrce_agent camera-relay "
-                           "yolo-stream dice-coords dice-bridge mavlink-router"),
+            QStringLiteral("unilidar l2-imu-corrector point-lio pointlio-px4-bridge slam-reset slam-watchdog uxrce_agent "
+                           "camera-relay yolo-stream dice-coords dice-bridge mavlink-router"),
             false};
 }
 

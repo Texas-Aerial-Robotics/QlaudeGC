@@ -9,6 +9,7 @@
         <file alias="RosbagIndicatorPage.qml">res/qml/RosbagIndicatorPage.qml</file>
         <file alias="HealthIndicator.qml">res/qml/HealthIndicator.qml</file>
         <file alias="HealthPanel.qml">res/qml/HealthPanel.qml</file>
+        <file alias="BatteryGuardOverlay.qml">res/qml/BatteryGuardOverlay.qml</file>
     </qresource>
     <qresource prefix="/tar/router">
         <file alias="main.conf">res/router/main.conf</file>

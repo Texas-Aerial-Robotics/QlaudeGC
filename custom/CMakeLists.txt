@@ -39,6 +39,10 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Field/TarFieldNetwork.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Field/TarSsh.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Field/TarSsh.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Guard/TarBatteryGuard.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Guard/TarBatteryGuard.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Guard/TarBatteryGuardLogic.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Guard/TarBatteryGuardLogic.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Health/TarHealth.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Health/TarHealth.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Health/TarHealthLogic.cc
@@ -58,6 +62,7 @@ set(CUSTOM_INCLUDE_DIRECTORIES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Router
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Assistant
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Field
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Guard
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Health
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Rosbag
     CACHE INTERNAL "" FORCE
@@ -129,3 +134,26 @@ function(tar_add_health_test)
     target_link_libraries(tar_health_test PRIVATE Qt6::Core Qt6::Test)
 endfunction()
 cmake_language(DEFER DIRECTORY ${CMAKE_SOURCE_DIR} CALL tar_add_health_test)
+
+# ----------------------------------------------------------------------------
+# Unit test for the UGV low-battery lockout's pure logic (QtCore + QtTest only).
+#   cmake --build build --target tar_battery_guard_test
+# ----------------------------------------------------------------------------
+function(tar_add_battery_guard_test)
+    if(ANDROID OR IOS)
+        return()
+    endif()
+    find_package(Qt6 QUIET COMPONENTS Core Test)
+    if(NOT TARGET Qt6::Test)
+        return()
+    endif()
+    qt_add_executable(tar_battery_guard_test
+        ${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/src/Guard/TarBatteryGuardLogic.cc
+        ${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/test/TarBatteryGuardLogicTest.cc
+    )
+    set_target_properties(tar_battery_guard_test PROPERTIES WIN32_EXECUTABLE OFF MACOSX_BUNDLE OFF AUTOMOC ON)
+    target_compile_features(tar_battery_guard_test PRIVATE cxx_std_20)
+    target_include_directories(tar_battery_guard_test PRIVATE ${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/src/Guard)
+    target_link_libraries(tar_battery_guard_test PRIVATE Qt6::Core Qt6::Test)
+endfunction()
+cmake_language(DEFER DIRECTORY ${CMAKE_SOURCE_DIR} CALL tar_add_battery_guard_test)

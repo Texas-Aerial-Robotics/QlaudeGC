@@ -1399,6 +1399,10 @@ bool Vehicle::sendMessageOnLinkThreadSafe(LinkInterface* link, mavlink_message_t
     // Give the plugin a chance to adjust
     _firmwarePlugin->adjustOutgoingMavlinkMessageThreadSafe(this, link, &message);
 
+    if (!QGCCorePlugin::instance()->mavlinkOutgoingMessageAllowedThreadSafe(this, message)) {
+        return false;
+    }
+
     // Single send chokepoint: LinkInterface re-signs, serializes, and writes.
     link->sendMessageThreadSafe(message);
     _messagesSent++;

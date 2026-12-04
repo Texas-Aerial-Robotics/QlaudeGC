@@ -10,6 +10,7 @@
 
 #include "QGCLoggingCategory.h"
 #include "TarAssistant.h"
+#include "TarBatteryGuard.h"
 #include "TarFieldNetwork.h"
 #include "TarHealth.h"
 #include "TarRosbag.h"
@@ -26,6 +27,7 @@ TarPlugin::TarPlugin(QObject *parent)
     , _rosbag(new TarRosbag(_network, this))
     , _health(new TarHealth(_network, _rosbag, this))
     , _assistant(new TarAssistant(_router, this))
+    , _batteryGuard(new TarBatteryGuard(this))
 {
     _assistant->setRosbag(_rosbag);
     qCDebug(TarPluginLog) << this;
@@ -43,6 +45,7 @@ void TarPlugin::init()
     QTimer::singleShot(0, _router, &TarRouter::init);
     // Same for the hard-coded UAV/UGV comm links: create them after the saved links are loaded.
     QTimer::singleShot(0, _network, &TarFieldNetwork::init);
+    _batteryGuard->init();
 }
 
 void TarPlugin::cleanup()
@@ -59,6 +62,7 @@ QQmlApplicationEngine *TarPlugin::createQmlApplicationEngine(QObject *parent)
     engine->rootContext()->setContextProperty(QStringLiteral("tarAssistant"), _assistant);
     engine->rootContext()->setContextProperty(QStringLiteral("tarRosbag"), _rosbag);
     engine->rootContext()->setContextProperty(QStringLiteral("tarHealth"), _health);
+    engine->rootContext()->setContextProperty(QStringLiteral("tarBatteryGuard"), _batteryGuard);
     return engine;
 }
 
@@ -76,6 +80,7 @@ void TarPlugin::createRootWindow(QQmlApplicationEngine *qmlEngine)
     }
     _addPanel(qmlEngine, window, QStringLiteral("qrc:/tar/qml/AssistantPanel.qml"));
     _addPanel(qmlEngine, window, QStringLiteral("qrc:/tar/qml/HealthPanel.qml"));
+    _addPanel(qmlEngine, window, QStringLiteral("qrc:/tar/qml/BatteryGuardOverlay.qml"));
 }
 
 void TarPlugin::_addPanel(QQmlApplicationEngine *engine, QQuickWindow *window, const QString &url)
@@ -104,4 +109,14 @@ const QVariantList &TarPlugin::toolBarIndicators()
         return list;
     }();
     return indicators;
+}
+
+bool TarPlugin::mavlinkOutgoingMessageAllowedThreadSafe(Vehicle *vehicle, const mavlink_message_t &message)
+{
+    return _batteryGuard->outgoingMessageAllowedThreadSafe(vehicle, message);
+}
+
+QObject *TarPlugin::batteryGuardObject() const
+{
+    return _batteryGuard;
 }

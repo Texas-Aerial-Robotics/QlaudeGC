@@ -124,6 +124,10 @@ public:
     /// @return true: Allow vehicle to continue processing, false: Vehicle should not process message
     virtual bool mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message) { Q_UNUSED(vehicle); Q_UNUSED(link); Q_UNUSED(message); return true; }
 
+    /// Allows the plugin to refuse an outgoing mavlink message to a vehicle. Called on the sending thread.
+    /// @return true: send the message, false: drop it
+    virtual bool mavlinkOutgoingMessageAllowedThreadSafe(Vehicle *vehicle, const mavlink_message_t &message) { Q_UNUSED(vehicle); Q_UNUSED(message); return true; }
+
     /// Allows custom builds to add custom items to the FlightMap. Objects put into QmlObjectListModel should derive from QmlComponentInfo and set the url property.
     virtual const QmlObjectListModel *customMapItems();
 

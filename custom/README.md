@@ -208,6 +208,27 @@ Claude sidebar when both are open; drag its left edge to resize).
   - Tests: `test/TarHealthLogicTest.cc` (`cmake --build build --target tar_health_test`, then run
     `build\tar_health_test.exe`) and `test/health_monitor_test.py` (`python custom\test\health_monitor_test.py`).
 
+## UGV low-battery lockout
+
+While the UGV's battery is at or below **22.0 V**, QGC shows a full-screen red warning and refuses to send the UGV
+anything that makes it act.
+
+- **Trigger.** The UGV is the connected rover (or the vehicle on a `ugv-*` comm link). Its battery voltage is
+  sampled once a second: two samples in a row at or below 22.0 V lock it; it unlocks after five samples in a row
+  above 22.3 V, or when the UGV disconnects. Readings below 1 V (no battery sensor) are ignored.
+- **Blocked.** Arming, every other `COMMAND_LONG` / `COMMAND_INT`, mode changes, manual control (joystick),
+  setpoints, mission uploads, parameter writes and the MAVLink shell, whoever asks for them (toolbar, Fly view,
+  Claude). The message is dropped in `Vehicle::sendMessageOnLinkThreadSafe` through
+  `QGCCorePlugin::mavlinkOutgoingMessageAllowedThreadSafe`, and a popup says why.
+- **Still allowed.** Disarming (also from the warning itself), flight termination, and read-only requests
+  (parameter and mission downloads, message requests), so the UGV stays visible. The UAV is not affected.
+- **Warning.** Covers the whole window and takes all input. "Acknowledge" shrinks it to a flashing banner across
+  the top so the UAV can still be operated; the UGV stays locked. Clicking the banner brings the warning back,
+  and so does every new lock.
+- **Code.** `src/Guard/TarBatteryGuard.{h,cc}`, `src/Guard/TarBatteryGuardLogic.{h,cc}` (pure, tested by
+  `test/TarBatteryGuardLogicTest.cc`: `cmake --build build --target tar_battery_guard_test`),
+  `res/qml/BatteryGuardOverlay.qml`.
+
 ## Claude chat sidebar
 
 Click the chat-bubble icon in the toolbar to open a Claude chat panel on the right side of the window. Drag its left edge to resize it.
